@@ -1,6 +1,23 @@
 # Caatinga Sentinel
 
-Caatinga Sentinel is an upgrade-resilient Soroban backend for bounty automation. It resolves the active contract deployment from `caatinga.artifacts.json`, exposes deployment and event endpoints, and will grow into a retry-safe event indexer and reconciliation worker.
+Caatinga Sentinel is an upgrade-resilient Soroban operations backend for bounty automation. It resolves the active contract deployment from `caatinga.artifacts.json`, indexes live Soroban events, persists its cursor and event journal, and keeps operating while a contract is upgraded in place.
+
+## Why it matters
+
+Contract IDs and WASM hashes change during real Soroban development. A backend that hardcodes an address can silently read stale state or send work to the wrong deployment. Sentinel treats Caatinga artifacts as the source of truth and turns contract lifecycle changes into observable, recoverable operations.
+
+## What is built
+
+- Artifact-aware contract resolver with live file watching.
+- Soroban RPC event indexer with cursor pagination and XDR decoding.
+- Atomic durable journal for events, metrics, activity, and cursors.
+- Idempotent event keys and exponential retry backoff.
+- Operator dashboard with deployment timeline, event stream, reliability metrics, and failure simulation.
+- Rust Soroban `BountyVault` contract with versioning, events, and admin-gated upgrades.
+
+```text
+Soroban RPC → artifact-aware indexer → durable journal → HTTP API → operator dashboard
+```
 
 ## Quick start
 
@@ -8,48 +25,73 @@ Caatinga Sentinel is an upgrade-resilient Soroban backend for bounty automation.
 npm install
 npm test
 npm run build
-npm run dev
 cargo test --workspace
+npm run dev
 ```
 
-Then open `http://localhost:8787` for the Sentinel control room, or query the API directly:
+Open `http://localhost:8787` for the Sentinel control room. The main API endpoints are:
 
 ```text
-GET http://localhost:8787/health
-GET http://localhost:8787/deployments/current
-GET http://localhost:8787/events
+GET  /health
+GET  /api/deployments/current
+GET  /api/deployments/history
+GET  /api/events
+GET  /api/metrics
+POST /api/demo/seed
+POST /api/demo/failure
 ```
 
-The dashboard includes an artifact/deployment lifecycle view, active contract identity, live Soroban RPC event stream, reliability score, activity timeline, a replay-safe demo event stream, and an RPC fault simulation. The simulation endpoints are local-only demonstration tools; the indexer uses the active contract ID from Caatinga artifacts.
+The demo endpoints are local-only controls. The indexer uses the active contract ID from Caatinga artifacts for real Soroban RPC events.
 
 ## Current status
 
-The first end-to-end milestone is complete: Sentinel resolves a real testnet deployment, ingests live Soroban events, watches artifact changes, survives an in-place contract upgrade without a restart, and persists its event journal and RPC cursor to `.data/sentinel-state.json`. The next hardening milestones are PostgreSQL persistence, durable job queues, authenticated operator actions, and deployment hosting.
+The first end-to-end milestone is complete: Sentinel resolves a real testnet deployment, ingests live Soroban events, watches artifact changes, survives an in-place contract upgrade without a restart, and persists its event journal and RPC cursor to `.data/sentinel-state.json`. The local journal is intentionally replaceable with PostgreSQL for hosted production use.
 
-The artifact file starts with no deployment, so the dashboard can run before testnet setup. After the first `ctg deploy` run, Caatinga writes the real contract ID and WASM hash. Never replace that value with a hardcoded ID in application code; the committed Caatinga artifact is the source of truth.
+Never replace the active contract ID with a hardcoded value in application code; the committed Caatinga artifact is the source of truth.
 
-## Contract development
+## Contract development and deployment
 
-The Soroban contract lives in `contracts/bounty-vault`. Run `cargo test --workspace` for the local lifecycle test. Once the Caatinga CLI is available, deployment will be driven by `caatinga.config.ts` and will update `caatinga.artifacts.json`.
-
-For testnet deployment, install Caatinga and prepare a local Stellar identity:
+The Soroban contract lives in `contracts/bounty-vault`. Deployment is driven by `caatinga.config.ts` and updates `caatinga.artifacts.json`.
 
 ```bash
 npm install -g @caatinga/cli
-stellar keys generate alice --fund --network testnet
-ctg doctor --network testnet --source alice
+stellar keys generate sentinel --fund --network testnet
+ctg doctor --network testnet --source sentinel
 ctg build bountyVault
-ctg deploy bountyVault --network testnet --source alice
+ctg deploy bountyVault --network testnet --source sentinel
 ```
 
-The contract exposes an admin-gated `upgrade(new_wasm_hash)` entrypoint so the upgrade demo can use `ctg upgrade bountyVault --network testnet --source alice` while Sentinel remains running.
+The contract exposes an admin-gated `upgrade(new_wasm_hash)` entrypoint. Upgrade it while Sentinel is running:
 
-The current testnet contract is recorded in [`caatinga.artifacts.json`](./caatinga.artifacts.json). It has been deployed and upgraded in place; the artifact history contains both WASM versions.
+```bash
+ctg upgrade bountyVault --network testnet --source sentinel --generate
+```
+
+The current testnet contract is recorded in [`caatinga.artifacts.json`](./caatinga.artifacts.json). It is deployed at [`CAADEBZJELMPE5NIBAV2DMOKSOPGUOU24TSBG6IOAHP6LCDL523K5TDE`](https://stellar.expert/explorer/testnet/contract/CAADEBZJELMPE5NIBAV2DMOKSOPGUOU24TSBG6IOAHP6LCDL523K5TDE), currently reports version `2`, and has an in-place upgrade entry in artifact history.
 
 ## Demo flow
 
 1. Start Sentinel with `npm run dev`.
 2. Click **Replay demo stream** to populate three realistic bounty events.
 3. Click **Inject RPC fault** to show a recorded failure and retry path.
-4. Run `ctg upgrade bountyVault --network testnet --source alice` in a second terminal.
+4. Run the `ctg upgrade` command above in a second terminal.
 5. Watch the active WASM hash and deployment activity update without restarting Sentinel.
+
+## Hackathon deliverables
+
+- Public repository and startup instructions.
+- Deployment configuration, generated bindings, and versioned artifacts.
+- Live contract upgrade demonstration.
+- Failure evidence through retry tests, dashboard controls, and `FRICTION_LOG.md`.
+- Secure key-management guidance: secrets stay in the Stellar CLI keystore; `.env`, runtime state, and build outputs are ignored.
+
+## Development checks
+
+```bash
+npm run build
+npm test
+cargo test --workspace --offline
+npx ctg doctor --network testnet
+npx ctg status --network testnet
+npm audit --omit=dev --audit-level=high
+```
