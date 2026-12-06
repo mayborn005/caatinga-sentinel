@@ -1,0 +1,49 @@
+{
+  "project": "caatinga-sentinel",
+  "networks": {
+    "testnet": {
+      "contracts": {
+        "bountyVault": {
+          "contractId": "CAADEBZJELMPE5NIBAV2DMOKSOPGUOU24TSBG6IOAHP6LCDL523K5TDE",
+          "wasmHash": "f9fcb311cfbaf041292025a60c589529bcd07ab9c53462b7751d63de3ab579a7",
+          "deployedAt": "2026-12-05T20:57:43.404Z",
+          "sourcePath": "./contracts/bounty-vault",
+          "wasmPath": "./target/wasm32v1-none/release/bounty_vault.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {
+            "admin": "GDOOK6J7XSAATCS4LRFAVKBNEDMU35XQRNNHVLVATHFQJRWJFCXRG2OQ"
+          },
+          "history": [
+            {
+              "contractId": "CAADEBZJELMPE5NIBAV2DMOKSOPGUOU24TSBG6IOAHP6LCDL523K5TDE",
+              "wasmHash": "b2d3bf5bb96bc2360dfb4e5e6fb3e3990c9ad4988d0327a90abd5626449afe3f",
+              "deployedAt": "2026-12-05T20:53:28.339Z",
+              "supersededAt": "2026-12-05T20:57:43.406Z",
+              "reason": "upgrade",
+              "upgradeType": "in-place",
+              "metadata": {
+                "rustcVersion": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+                "caatingaVersion": "3.14.1",
+                "network": "testnet",
+                "timestamp": "2026-12-05T20:53:28.336Z",
+                "checksum": "b2d3bf5bb96bc2360dfb4e5e6fb3e3990c9ad4988d0327a90abd5626449afe3f"
+              }
+            }
+          ],
+          "upgradeStrategy": "in-place",
+          "metadata": {
+            "rustcVersion": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+            "caatingaVersion": "3.14.1",
+            "network": "testnet",
+            "timestamp": "2026-12-05T20:57:43.402Z",
+            "checksum": "f9fcb311cfbaf041292025a60c589529bcd07ab9c53462b7751d63de3ab579a7"
+          }
+        }
+      },
+      "dependencyGraph": {
+        "bountyVault": []
+      }
+    }
+  },
+  "version": 2
+}
