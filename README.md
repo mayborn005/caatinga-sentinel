@@ -108,6 +108,9 @@ The current testnet contract is recorded in [`caatinga.artifacts.json`](./caatin
 - Live contract upgrade demonstration.
 - Failure evidence through retry tests, dashboard controls, and `FRICTION_LOG.md`.
 - Secure key-management guidance: secrets stay in the Stellar CLI keystore; `.env`, runtime state, and build outputs are ignored.
+- Copy-ready submission text and rubric mapping in [`SUBMISSION.md`](./SUBMISSION.md).
+- 90-second narration and shot plan in [`DEMO_SCRIPT.md`](./DEMO_SCRIPT.md).
+- Submission-ready local video: `canoa-railguard-demo-submission.mp4` (ignored by Git because it is an upload artifact).
 
 ## Development checks
 
