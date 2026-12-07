@@ -1,6 +1,6 @@
 # Caatinga Sentinel
 
-Caatinga Sentinel is an upgrade-resilient Soroban operations backend that now includes **Canoa Settlement Rail**, a testnet-only programmable payment flow for Latin American cross-border invoices. It resolves contract deployments from `caatinga.artifacts.json`, indexes live Soroban events, persists its cursor and event journal, and exposes an escrow state machine for failed and partial payment states.
+Caatinga Sentinel is an upgrade-resilient Soroban operations backend that now includes **Canoa RailGuard**, a testnet-only settlement control plane for Latin American cross-border payments. It resolves contract deployments from `caatinga.artifacts.json`, indexes live Soroban events, persists its cursor and event journal, and exposes an escrow state machine for failed and partial payment states.
 
 ## Why it matters
 
@@ -16,6 +16,8 @@ Contract IDs and WASM hashes change during real Soroban development. A backend t
 - Rust Soroban `BountyVault` contract with versioning, events, and admin-gated upgrades.
 - Rust Soroban `CanoaSettlement` contract using a Stellar Asset Contract for escrow, fee splitting, settlement, and refunds.
 - Payment orchestrator that models `funded → settlement_pending → failed → retrying → settled` without double-paying.
+- Webhook inbox that quarantines out-of-order events, blocks duplicates, and emits deterministic reconciliation receipts.
+- Pre-settlement risk checks for supported assets, amount limits, destination presence, and compliance boundaries.
 
 ```text
 Soroban RPC → artifact-aware indexer → durable journal → HTTP API → operator dashboard
@@ -40,6 +42,10 @@ GET  /api/deployments/history
 GET  /api/events
 GET  /api/metrics
 GET  /api/payments
+POST /api/payments/intents
+GET  /api/payments/:id
+POST /api/payments/:id/events
+GET  /api/payments/:id/receipt
 POST /api/demo/seed
 POST /api/demo/failure
 POST /api/demo/payment
@@ -81,7 +87,7 @@ ctg deploy canoaSettlement --network testnet --source sentinel
 ctg generate canoaSettlement --network testnet
 ```
 
-Run the local payment demo at the dashboard's **Canoa settlement rail** panel. It deliberately creates an ambiguous external-rail failure, retries with idempotency, and finishes with a visible settlement. Research, risk assumptions, and cost-estimate commands are in [`docs/`](./docs/).
+Run the local payment demo at the dashboard's **Canoa settlement rail** panel. It deliberately creates an out-of-order webhook, duplicate event, ambiguous external-rail failure, retry, and final settlement with a visible receipt. Research, risk assumptions, testnet evidence, and cost-estimate commands are in [`docs/`](./docs/).
 
 The Canoa contract is live on Stellar testnet at [`CCMLTV45GOIXUNNY4R33NQYPJTMNCTUWPEADIW4O6MXPAGCABQ3NTSWV`](https://stellar.expert/explorer/testnet/contract/CCMLTV45GOIXUNNY4R33NQYPJTMNCTUWPEADIW4O6MXPAGCABQ3NTSWV). Its WASM hash and deployment metadata are recorded in [`caatinga.artifacts.json`](./caatinga.artifacts.json), and generated bindings are under [`src/contracts/generated/canoaSettlement`](./src/contracts/generated/canoaSettlement).
 

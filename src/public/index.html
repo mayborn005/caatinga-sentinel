@@ -63,6 +63,13 @@
       .payment-log { display:flex; flex-direction:column; gap:8px; }
       .payment-log-row { display:flex; justify-content:space-between; gap:18px; padding:10px 0; border-bottom:1px solid var(--line); font-size:10px; }
       .payment-log-row span:last-child { color:var(--cyan); }
+      .quote-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:16px; }
+      .quote-cell { padding:10px; border:1px solid var(--line); border-radius:6px; }
+      .quote-cell strong { display:block; margin-top:6px; color:var(--lime); font-size:15px; }
+      .risk-list { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px; }
+      .risk { color:var(--muted); font-size:9px; padding:7px 8px; border:1px solid var(--line); border-radius:5px; }
+      .risk.pass { color:var(--cyan); border-color:rgba(105,232,223,.25); }
+      .receipt { margin-top:12px; color:var(--muted); font-size:9px; word-break:break-all; }
       .dot { width:7px; height:7px; border-radius:50%; background:var(--cyan); margin-top:5px; box-shadow:0 0 12px var(--cyan); }
       .dot.failure { background:var(--red); box-shadow:0 0 12px var(--red); }
       .dot.retry { background:var(--orange); box-shadow:0 0 12px var(--orange); }
@@ -102,14 +109,14 @@
         <div class="panel section"><div class="section-head"><div class="section-title">Reliability loop</div><div class="section-note">operator evidence</div></div><div class="activity" id="activity"><div class="activity-row"><span class="dot"></span><div>Sentinel initialized<span class="time">waiting for the first event</span></div></div></div></div>
       </section>
       <section class="panel section" style="margin-top:12px"><div class="section-head"><div class="section-title">Live event stream</div><div class="section-note" id="event-note">No events yet · replay the demo to populate</div></div><div class="event-list" id="events"><div class="event"><span class="event-type">—</span><span>Awaiting Soroban events</span><span class="badge">READY</span></div></div></section>
-      <section class="panel section" style="margin-top:12px"><div class="section-head"><div class="section-title">Canoa settlement rail</div><div class="section-note">USDC SAC · partial-state safe</div></div><div class="payment-panel"><div class="payment-card"><div class="eyebrow" style="margin-bottom:0">cross-border invoice</div><h3>US → Brazil / $250.00</h3><div class="payment-copy">A programmable escrow for Latin American freelancers and micro-businesses. The demo deliberately fails between funding and settlement, then recovers without double-paying.</div><div class="payment-state" id="payment-states"><span class="state-chip">created</span><span class="state-chip">funded</span><span class="state-chip">settlement_pending</span><span class="state-chip">settled</span></div><button class="primary" id="payment-btn" style="margin-top:18px">▶ Run payment journey</button></div><div class="payment-log" id="payment-log"><div class="payment-log-row"><span>Waiting for a settlement intent…</span><span>READY</span></div></div></div></section>
+      <section class="panel section" style="margin-top:12px"><div class="section-head"><div class="section-title">Canoa settlement rail</div><div class="section-note">USDC SAC · partial-state safe</div></div><div class="payment-panel"><div class="payment-card"><div class="eyebrow" style="margin-bottom:0">cross-border invoice</div><h3>US → Brazil / $250.00</h3><div class="payment-copy">A programmable escrow for Latin American freelancers and micro-businesses. The demo deliberately fails between funding and settlement, then recovers without double-paying.</div><div class="quote-grid" id="payment-quote"><div class="quote-cell"><span class="label">Gross</span><strong>$250.00</strong></div><div class="quote-cell"><span class="label">Operator fee</span><strong>$2.50</strong></div><div class="quote-cell"><span class="label">Payee receives</span><strong>$247.50</strong></div></div><div class="risk-list" id="risk-list"><div class="risk pass">✓ Testnet boundary</div><div class="risk pass">✓ Asset recognized</div></div><div class="payment-state" id="payment-states"><span class="state-chip">created</span><span class="state-chip">funded</span><span class="state-chip">settlement_pending</span><span class="state-chip">settled</span></div><button class="primary" id="payment-btn" style="margin-top:18px">▶ Run payment journey</button><div class="receipt" id="receipt">No reconciliation receipt yet.</div></div><div class="payment-log" id="payment-log"><div class="payment-log-row"><span>Waiting for a settlement intent…</span><span>READY</span></div></div></div></section>
       <footer><span>CAATINGA SENTINEL / CANOA RAIL / BUILD 0.2</span><span>Designed for resilient payments</span></footer>
     </div>
     <script>
       const $ = (id) => document.getElementById(id);
       const fmtTime = (value) => value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
       async function get(path) { const res = await fetch(path); return res.json(); }
-      async function post(path) { const res = await fetch(path, { method: "POST" }); return res.json(); }
+      async function post(path, body) { const res = await fetch(path, { method: "POST", headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined }); return res.json(); }
       function renderActivity(items) {
         $("activity").innerHTML = (items.length ? items : [{ type:"success", message:"Sentinel initialized", at:null }]).slice(0, 7).map((item) => `<div class="activity-row"><span class="dot ${item.type === "failure" ? "failure" : item.type === "retry" ? "retry" : ""}"></span><div>${item.message}<span class="time">${fmtTime(item.at)}</span></div></div>`).join("");
       }
@@ -123,6 +130,9 @@
         const active = payment.status;
         $("payment-states").innerHTML = payment.history.slice().reverse().filter((entry, index, all) => index === all.findIndex((item) => item.status === entry.status)).map((entry) => `<span class="state-chip ${entry.status === active ? "live" : ""}">${entry.status}</span>`).join("");
         $("payment-log").innerHTML = payment.history.slice(0, 7).map((entry) => `<div class="payment-log-row"><span>${entry.note}</span><span>${entry.status.toUpperCase()}</span></div>`).join("");
+        $("payment-quote").innerHTML = `<div class="quote-cell"><span class="label">Gross</span><strong>$${payment.gross}</strong></div><div class="quote-cell"><span class="label">Operator fee</span><strong>$${payment.fee}</strong></div><div class="quote-cell"><span class="label">Payee receives</span><strong>$${payment.net}</strong></div>`;
+        $("risk-list").innerHTML = payment.risk.checks.map((check) => `<div class="risk ${check.pass ? "pass" : ""}">${check.pass ? "✓" : "!"} ${check.name.replaceAll("_", " ")}</div>`).join("");
+        get(`/api/payments/${payment.id}/receipt`).then((receipt) => { $("receipt").textContent = `Receipt ${receipt.receiptId} · SHA-256 ${receipt.digest}`; });
       }
       async function refresh() {
         const [deployment, metrics, events, history, paymentPayload] = await Promise.all([get("/api/deployments/current"), get("/api/metrics"), get("/api/events?limit=8"), get("/api/deployments/history"), get("/api/payments")]);
