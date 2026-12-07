@@ -53,12 +53,23 @@
       .badge { color:var(--cyan); border:1px solid rgba(105,232,223,.28); padding:5px 7px; border-radius:5px; font-size:9px; }
       .activity { display:flex; flex-direction:column; gap:13px; }
       .activity-row { display:grid; grid-template-columns:10px 1fr; gap:11px; font-size:11px; line-height:1.5; }
+      .payment-panel { display:grid; grid-template-columns:1fr 1.2fr; gap:18px; align-items:stretch; }
+      .payment-card { border:1px solid rgba(184,255,114,.28); border-radius:10px; padding:18px; background:linear-gradient(135deg,rgba(184,255,114,.08),rgba(105,232,223,.04)); }
+      .payment-card h3 { font-family:Inter,system-ui,sans-serif; margin:8px 0 10px; font-size:22px; letter-spacing:-.05em; }
+      .payment-copy { color:var(--muted); font-size:10px; line-height:1.7; }
+      .payment-state { display:flex; flex-wrap:wrap; gap:7px; margin-top:15px; }
+      .state-chip { padding:7px 9px; border:1px solid var(--line); border-radius:6px; color:var(--muted); font-size:9px; text-transform:uppercase; }
+      .state-chip.live { color:var(--lime); border-color:rgba(184,255,114,.45); background:rgba(184,255,114,.08); }
+      .payment-log { display:flex; flex-direction:column; gap:8px; }
+      .payment-log-row { display:flex; justify-content:space-between; gap:18px; padding:10px 0; border-bottom:1px solid var(--line); font-size:10px; }
+      .payment-log-row span:last-child { color:var(--cyan); }
       .dot { width:7px; height:7px; border-radius:50%; background:var(--cyan); margin-top:5px; box-shadow:0 0 12px var(--cyan); }
       .dot.failure { background:var(--red); box-shadow:0 0 12px var(--red); }
       .dot.retry { background:var(--orange); box-shadow:0 0 12px var(--orange); }
       .time { display:block; color:var(--muted); font-size:9px; margin-top:4px; }
       footer { display:flex; justify-content:space-between; color:var(--muted); font-size:10px; margin-top:24px; }
       @media(max-width:900px) { .hero { display:block; } .actions { margin-top:25px; } .grid { grid-template-columns:repeat(2,1fr); } .main { grid-template-columns:1fr; } }
+      @media(max-width:900px) { .payment-panel { grid-template-columns:1fr; } }
       @media(max-width:540px) { .shell { width:min(100% - 28px, 1440px); } header { padding-bottom:30px; } .topline span:first-child { display:none; } .grid { grid-template-columns:1fr; } .timeline { grid-template-columns:1fr; } .event { grid-template-columns:1fr auto; } .event-meta { grid-column:1 / -1; } }
     </style>
   </head>
@@ -91,7 +102,8 @@
         <div class="panel section"><div class="section-head"><div class="section-title">Reliability loop</div><div class="section-note">operator evidence</div></div><div class="activity" id="activity"><div class="activity-row"><span class="dot"></span><div>Sentinel initialized<span class="time">waiting for the first event</span></div></div></div></div>
       </section>
       <section class="panel section" style="margin-top:12px"><div class="section-head"><div class="section-title">Live event stream</div><div class="section-note" id="event-note">No events yet · replay the demo to populate</div></div><div class="event-list" id="events"><div class="event"><span class="event-type">—</span><span>Awaiting Soroban events</span><span class="badge">READY</span></div></div></section>
-      <footer><span>CAATINGA SENTINEL / BUILD 0.1</span><span>Designed for the upgrade demo</span></footer>
+      <section class="panel section" style="margin-top:12px"><div class="section-head"><div class="section-title">Canoa settlement rail</div><div class="section-note">USDC SAC · partial-state safe</div></div><div class="payment-panel"><div class="payment-card"><div class="eyebrow" style="margin-bottom:0">cross-border invoice</div><h3>US → Brazil / $250.00</h3><div class="payment-copy">A programmable escrow for Latin American freelancers and micro-businesses. The demo deliberately fails between funding and settlement, then recovers without double-paying.</div><div class="payment-state" id="payment-states"><span class="state-chip">created</span><span class="state-chip">funded</span><span class="state-chip">settlement_pending</span><span class="state-chip">settled</span></div><button class="primary" id="payment-btn" style="margin-top:18px">▶ Run payment journey</button></div><div class="payment-log" id="payment-log"><div class="payment-log-row"><span>Waiting for a settlement intent…</span><span>READY</span></div></div></div></section>
+      <footer><span>CAATINGA SENTINEL / CANOA RAIL / BUILD 0.2</span><span>Designed for resilient payments</span></footer>
     </div>
     <script>
       const $ = (id) => document.getElementById(id);
@@ -105,8 +117,15 @@
         $("event-note").textContent = items.length ? `${items.length} recent events · replay-safe` : "No events yet · replay the demo to populate";
         $("events").innerHTML = items.length ? items.slice(0, 8).map((event) => `<div class="event"><span class="event-type">${event.action ?? "contract_event"}</span><span><strong>${event.value?.bountyId ?? event.id}</strong><span class="event-meta">ledger ${event.ledger} · ${event.transactionHash}</span></span><span class="badge">INDEXED</span></div>`).join("") : `<div class="event"><span class="event-type">—</span><span>Awaiting Soroban events</span><span class="badge">READY</span></div>`;
       }
+      function renderPayments(payload) {
+        const payment = payload.payments?.[0];
+        if (!payment) return;
+        const active = payment.status;
+        $("payment-states").innerHTML = payment.history.slice().reverse().filter((entry, index, all) => index === all.findIndex((item) => item.status === entry.status)).map((entry) => `<span class="state-chip ${entry.status === active ? "live" : ""}">${entry.status}</span>`).join("");
+        $("payment-log").innerHTML = payment.history.slice(0, 7).map((entry) => `<div class="payment-log-row"><span>${entry.note}</span><span>${entry.status.toUpperCase()}</span></div>`).join("");
+      }
       async function refresh() {
-        const [deployment, metrics, events, history] = await Promise.all([get("/api/deployments/current"), get("/api/metrics"), get("/api/events?limit=8"), get("/api/deployments/history")]);
+        const [deployment, metrics, events, history, paymentPayload] = await Promise.all([get("/api/deployments/current"), get("/api/metrics"), get("/api/events?limit=8"), get("/api/deployments/history"), get("/api/payments")]);
         $("network").textContent = deployment.network.toUpperCase();
         $("contract-id").textContent = deployment.contractId;
         $("wasm-hash").textContent = `wasm: ${deployment.wasmHash ?? "unknown"}`;
@@ -117,9 +136,11 @@
         $("retry-copy").textContent = `${metrics.retries} retries · ${metrics.failures} failures`;
         renderActivity(metrics.activity);
         renderEvents(events.events);
+        renderPayments(paymentPayload);
       }
       $("seed-btn").onclick = async () => { $("seed-btn").textContent = "↻ Replaying…"; await post("/api/demo/seed"); await refresh(); $("seed-btn").textContent = "▶ Replay demo stream"; };
       $("failure-btn").onclick = async () => { $("failure-btn").textContent = "↻ Recovering…"; await post("/api/demo/failure"); await refresh(); $("failure-btn").textContent = "⚡ Inject RPC fault"; };
+      $("payment-btn").onclick = async () => { $("payment-btn").textContent = "↻ Settling…"; await post("/api/demo/payment"); await refresh(); $("payment-btn").textContent = "↻ Replay payment journey"; };
       refresh().catch(() => { $("status-pill").textContent = "○ OFFLINE / API"; });
       setInterval(refresh, 5000);
     </script>

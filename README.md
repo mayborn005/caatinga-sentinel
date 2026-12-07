@@ -1,6 +1,6 @@
 # Caatinga Sentinel
 
-Caatinga Sentinel is an upgrade-resilient Soroban operations backend for bounty automation. It resolves the active contract deployment from `caatinga.artifacts.json`, indexes live Soroban events, persists its cursor and event journal, and keeps operating while a contract is upgraded in place.
+Caatinga Sentinel is an upgrade-resilient Soroban operations backend that now includes **Canoa Settlement Rail**, a testnet-only programmable payment flow for Latin American cross-border invoices. It resolves contract deployments from `caatinga.artifacts.json`, indexes live Soroban events, persists its cursor and event journal, and exposes an escrow state machine for failed and partial payment states.
 
 ## Why it matters
 
@@ -14,6 +14,8 @@ Contract IDs and WASM hashes change during real Soroban development. A backend t
 - Idempotent event keys and exponential retry backoff.
 - Operator dashboard with deployment timeline, event stream, reliability metrics, and failure simulation.
 - Rust Soroban `BountyVault` contract with versioning, events, and admin-gated upgrades.
+- Rust Soroban `CanoaSettlement` contract using a Stellar Asset Contract for escrow, fee splitting, settlement, and refunds.
+- Payment orchestrator that models `funded → settlement_pending → failed → retrying → settled` without double-paying.
 
 ```text
 Soroban RPC → artifact-aware indexer → durable journal → HTTP API → operator dashboard
@@ -37,8 +39,10 @@ GET  /api/deployments/current
 GET  /api/deployments/history
 GET  /api/events
 GET  /api/metrics
+GET  /api/payments
 POST /api/demo/seed
 POST /api/demo/failure
+POST /api/demo/payment
 ```
 
 The demo endpoints are local-only controls. The indexer uses the active contract ID from Caatinga artifacts for real Soroban RPC events.
@@ -66,6 +70,20 @@ The contract exposes an admin-gated `upgrade(new_wasm_hash)` entrypoint. Upgrade
 ```bash
 ctg upgrade bountyVault --network testnet --source sentinel --generate
 ```
+
+### Canoa payment track
+
+The `CanoaSettlement` contract is configured in `caatinga.config.ts`. It accepts a Stellar asset/SAC address, holds the gross invoice amount, and settles a capped fee split to the payee and operator. Build and deploy it with:
+
+```bash
+ctg build canoaSettlement
+ctg deploy canoaSettlement --network testnet --source sentinel
+ctg generate canoaSettlement --network testnet
+```
+
+Run the local payment demo at the dashboard's **Canoa settlement rail** panel. It deliberately creates an ambiguous external-rail failure, retries with idempotency, and finishes with a visible settlement. Research, risk assumptions, and cost-estimate commands are in [`docs/`](./docs/).
+
+The Canoa contract is live on Stellar testnet at [`CCMLTV45GOIXUNNY4R33NQYPJTMNCTUWPEADIW4O6MXPAGCABQ3NTSWV`](https://stellar.expert/explorer/testnet/contract/CCMLTV45GOIXUNNY4R33NQYPJTMNCTUWPEADIW4O6MXPAGCABQ3NTSWV). Its WASM hash and deployment metadata are recorded in [`caatinga.artifacts.json`](./caatinga.artifacts.json), and generated bindings are under [`src/contracts/generated/canoaSettlement`](./src/contracts/generated/canoaSettlement).
 
 The current testnet contract is recorded in [`caatinga.artifacts.json`](./caatinga.artifacts.json). It is deployed at [`CAADEBZJELMPE5NIBAV2DMOKSOPGUOU24TSBG6IOAHP6LCDL523K5TDE`](https://stellar.expert/explorer/testnet/contract/CAADEBZJELMPE5NIBAV2DMOKSOPGUOU24TSBG6IOAHP6LCDL523K5TDE), currently reports version `2`, and has an in-place upgrade entry in artifact history.
 

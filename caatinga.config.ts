@@ -11,6 +11,13 @@ export default defineConfig({
         admin: "${source.address}",
       },
     },
+    canoaSettlement: {
+      path: "./contracts/canoa-settlement",
+      wasm: "./target/wasm32v1-none/release/canoa_settlement.wasm",
+      deployArgs: {
+        admin: "${source.address}",
+      },
+    },
   },
   networks: {
     testnet: {

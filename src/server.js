@@ -3,9 +3,11 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { ArtifactResolver } from "./artifacts.js";
 import { EventStore } from "./store.js";
+import { PaymentOrchestrator } from "./payments.js";
 
 const resolver = new ArtifactResolver();
 const store = new EventStore({ persistencePath: process.env.SENTINEL_STATE_FILE ?? "./.data/sentinel-state.json" });
+const payments = new PaymentOrchestrator();
 
 function json(response, status, body) {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
@@ -40,6 +42,12 @@ export const server = createServer(async (request, response) => {
     }
     if (request.method === "GET" && url.pathname === "/api/metrics") {
       return json(response, 200, store.summary());
+    }
+    if (request.method === "GET" && url.pathname === "/api/payments") {
+      return json(response, 200, { payments: payments.list(), summary: payments.summary() });
+    }
+    if (request.method === "POST" && url.pathname === "/api/demo/payment") {
+      return json(response, 202, { ok: true, payment: payments.simulateDemo(), summary: payments.summary() });
     }
     if (request.method === "POST" && url.pathname === "/api/demo/seed") {
       const deployment = await resolver.snapshot();

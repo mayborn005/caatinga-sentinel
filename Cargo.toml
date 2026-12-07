@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/bounty-vault"]
+members = ["contracts/bounty-vault", "contracts/canoa-settlement"]
 
 [profile.release]
 overflow-checks = true
