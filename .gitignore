@@ -6,5 +6,6 @@ dist/
 !.env.example
 *.log
 *.mov
+*.mp4
 .data/
 .DS_Store
